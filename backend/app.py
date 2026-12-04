@@ -5,6 +5,7 @@ import re
 import psycopg
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
+from flask_cors import CORS
 from psycopg.rows import dict_row
 
 load_dotenv()
@@ -12,6 +13,7 @@ load_dotenv()
 DB_URL = os.getenv("DB_URL") or os.getenv("DATABASE_URL")
 TABLE_NAME = "servidores"
 STATEMENT_TIMEOUT_MS = int(os.getenv("STATEMENT_TIMEOUT_MS", "10000"))
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "15"))
 
 UFS = frozenset("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split())
 SITUACOES = frozenset({"ATIVO", "APOSENTADO"})
@@ -27,6 +29,11 @@ COLUNAS = (
 app = Flask(__name__)
 app.json.ensure_ascii = False
 app.json.sort_keys = False
+
+_cors_env = os.getenv("CORS_ORIGINS", "*").strip()
+_cors_origins = "*" if _cors_env == "*" else [o.strip().rstrip("/") for o in _cors_env.split(",") if o.strip()]
+CORS(app, resources={r"/api/*": {"origins": _cors_origins}})
+
 log = logging.getLogger(__name__)
 
 
@@ -147,8 +154,7 @@ def conectar():
     return psycopg.connect(
         DB_URL,
         row_factory=dict_row,
-        connect_timeout=5,
-        options=f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
+        connect_timeout=DB_CONNECT_TIMEOUT,
     )
 
 
@@ -165,6 +171,8 @@ def listar_servidores():
 
     try:
         with conectar() as conn, conn.cursor() as cur:
+            # Aplicado via set_config local para compatibilidade com poolers (ex.: Neon PgBouncer)
+            cur.execute("SELECT set_config('statement_timeout', %s, true)", (str(STATEMENT_TIMEOUT_MS),))
             # total real (limitado ao teto, quando houver)
             teto = f"LIMIT {limit}" if limit else ""
             cur.execute(f"SELECT COUNT(*) AS n FROM (SELECT 1 FROM {TABLE_NAME} {where} {teto}) t", b["params"])
@@ -231,4 +239,4 @@ def erro_interno(_):
 
 
 if __name__ == "__main__":
-    app.run("0.0.0.0", 5000)
+    app.run("0.0.0.0", int(os.getenv("PORT", "5000")))
