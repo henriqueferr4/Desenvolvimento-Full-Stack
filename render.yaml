@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: govdata-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -c gunicorn.conf.py app:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DB_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DB_CONNECT_TIMEOUT
+        value: "15"
+
+  - type: web
+    name: govdata-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_API_TIMEOUT_MS
+        value: "45000"
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -35,17 +35,25 @@ BOM_LATIN1 = "ï»¿"  # BOM UTF-8 lido como latin1
 
 
 def configuracao_banco():
-    """Parâmetros de conexão a partir do ambiente. A senha é obrigatória."""
+    """Parâmetros de conexão a partir do ambiente (DB_URL/DATABASE_URL ou variáveis POSTGRES_*)."""
+    db_url = os.environ.get("DB_URL") or os.environ.get("DATABASE_URL")
+    if db_url:
+        return {"conninfo": db_url, "connect_timeout": 15}
+
     senha = os.environ.get("POSTGRES_PASSWORD")
     if not senha:
-        sys.exit("Defina POSTGRES_PASSWORD (no ambiente ou no .env) antes de executar.")
-    return {
+        sys.exit("Defina DB_URL ou POSTGRES_PASSWORD (no ambiente ou no .env) antes de executar.")
+    cfg = {
         "host": os.environ.get("DB_HOST", "localhost"),
         "port": os.environ.get("DB_PORT", "5432"),
         "dbname": os.environ.get("POSTGRES_DB", "executivo_federal_db"),
         "user": os.environ.get("POSTGRES_USER", "postgres"),
         "password": senha,
+        "connect_timeout": 15,
     }
+    if sslmode := os.environ.get("DB_SSLMODE"):
+        cfg["sslmode"] = sslmode
+    return cfg
 
 
 def limpar_moeda(valor_str):
@@ -188,12 +196,14 @@ def popular_banco(csv_apos, csv_carr, limite=None):
         return
 
     inicio = time.time()
+    maintenance_work_mem = os.environ.get("MAINTENANCE_WORK_MEM", "64MB")
     # Tudo roda em UMA transação: se algo falhar, nada é alterado e a view continua no ar.
     with psycopg.connect(**configuracao_banco()) as conn, conn.cursor() as cur:
         cur.execute("SET LOCAL synchronous_commit = OFF")
-        cur.execute("SET LOCAL maintenance_work_mem = '256MB'")
+        cur.execute("SELECT set_config('maintenance_work_mem', %s, true)", (maintenance_work_mem,))
 
         print("-> Preparando tabelas (view e índices são recriados ao final)...")
+        cur.execute(ler_sql("01_schema.sql"))
         cur.execute("""
             DROP VIEW IF EXISTS servidores;
 
