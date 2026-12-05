@@ -17,6 +17,8 @@ except ImportError:
 
 DIR_BASE = os.path.dirname(os.path.abspath(__file__))
 
+csv.field_size_limit(sys.maxsize)
+
 CABECALHO_APOSENTADOS = [
     "nome", "cpf", "matricula_servidor", "nome_orgao", "sigla_orgao",
     "codigo_orgao_superior", "cargo", "classe", "padrao", "referencia",

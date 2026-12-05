@@ -8,3 +8,6 @@ db/dados_brutos/*
 
 db/dados_tratados/*
 !db/dados_tratados/.gitkeep
+
+dump.sql
+.vscode
