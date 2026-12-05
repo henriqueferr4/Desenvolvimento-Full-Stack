@@ -144,12 +144,17 @@ def monta_busca(args):
 def conectar():
     if not DB_URL:
         raise RuntimeError("Variável DB_URL não configurada.")
-    return psycopg.connect(
+    conn = psycopg.connect(
         DB_URL,
         row_factory=dict_row,
         connect_timeout=5,
-        options=f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
     )
+    conn.execute(
+        "SELECT set_config('statement_timeout', %s, true)",
+        (f"{STATEMENT_TIMEOUT_MS}ms",),
+    )
+
+    return conn
 
 
 @app.get("/api/servidores")

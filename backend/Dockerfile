@@ -15,4 +15,4 @@ USER app
 
 EXPOSE 5000
 
-CMD ["gunicorn", "-c", "gunicorn.conf.py", "app:app"]
+CMD ["gunicorn", "--no-control-socket", "-c", "gunicorn.conf.py", "app:app"]
