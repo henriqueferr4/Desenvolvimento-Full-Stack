@@ -87,7 +87,8 @@ def precisa_converter(caminho_bruto, caminho_tratado, forcar=False):
 def ler_linhas_csv(caminho):
     with open(caminho, "r", encoding=ENCODING_BRUTO, errors="replace", newline="") as f:
         sem_nulos = (linha.replace("\x00", "") for linha in f)
-        for n, cols in enumerate(csv.reader(sem_nulos, delimiter=";")):
+        # QUOTE_NONE: nos arquivos do SIAPE as aspas fazem parte do texto (ex.: "ATO CONCESSORIO...)
+        for n, cols in enumerate(csv.reader(sem_nulos, delimiter=";", quoting=csv.QUOTE_NONE)):
             cols = [c.strip() for c in cols]
             if n == 0 and cols:
                 cols[0] = cols[0].removeprefix(BOM_LATIN1).removeprefix("﻿").strip()
